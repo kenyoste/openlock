@@ -26,14 +26,19 @@
 - 15 saniyelik deneme modu.
 - Bildirim alanından yönetim; otomatik uyku engelleme seçeneği.
 
-## Depo içeriği
+## Depo içeriği (public)
 
-Bu repo **yalnızca dağıtım dosyalarını** içerir (derlenmiş uygulama ve kullanım bilgisi). Kaynak kod herkese açık değildir.
+Bu repo **sadece derlenmiş uygulamayı** yayınlar. `.cs` / kaynak dosyası **burada yok** — okunamaz çünkü hiç yüklenmez.
 
 | Dosya | Açıklama |
 |--------|-----------|
 | `download/OpenLock.exe` | Windows uygulaması (64-bit) |
 | `download/OpenLock.exe.config` | .NET Framework 4.x yapılandırması |
+
+## Kaynak kod (kapalı)
+
+Kaynak kod **[private `openlock-source`](https://github.com/kenyoste/openlock-source)** deposunda (yalnızca repo sahibi / davetliler görür).  
+Public’te kodu “şifreli ama repoda” tutmak GitHub’da mümkün değil: dosya public’teyse okunur. Kapalı kaynak = **private repo + public’te yalnızca EXE**.
 
 ## Gereksinimler
 
