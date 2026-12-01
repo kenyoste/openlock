@@ -1,14 +1,12 @@
-# Kaynak kod ve geliştirme — GitHub'a gönderilmez
-work/
+# Build & local run artifacts
 outputs/
-assets/
-*.cs
-*.xaml
-*.ps1
-test-output/
+**/test-output/
 .cursor/
 
-# Yerel veri
+# Runtime data (never commit secrets)
 data/
 **/pin.dat
 **/lang.txt
+
+# Local assets / screenshots
+assets/
