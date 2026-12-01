@@ -16,9 +16,15 @@ namespace OpenLock
 
     internal sealed class SessionLog
     {
+        internal const int KeyMergeGapMs = 400;
+        internal const int KeyLineFlushMs = 900;
+
         private readonly string path;
         private readonly List<LockSession> history = new List<LockSession>();
         private LockSession current;
+        private readonly List<string> keyTokens = new List<string>();
+        private readonly StringBuilder keyRun = new StringBuilder();
+        private long lastKeyUnixMs = -1;
 
         internal SessionLog(string file)
         {
@@ -28,6 +34,7 @@ namespace OpenLock
 
         internal void StartSession(bool demo)
         {
+            ResetKeyBuffer();
             current = new LockSession { Started = DateTime.Now, Demo = demo };
             Add("log_lock_start");
         }
@@ -35,6 +42,7 @@ namespace OpenLock
         internal void EndSession(bool success)
         {
             if (current == null) return;
+            FlushKeyLine(force: true);
             if (success) { current.Unlocked = true; Add("log_unlocked"); }
             else Add("log_lock_end");
             history.Insert(0, current);
@@ -43,9 +51,60 @@ namespace OpenLock
             Save();
         }
 
-        internal void MouseActivity() { if (current != null) { current.MouseWakes++; Add("log_mouse"); } }
-        internal void KeyActivity() { if (current != null) { current.KeyWakes++; Add("log_keyboard"); } }
-        internal void WrongPin() { if (current != null) { current.WrongPins++; Add("log_wrong_pin"); } }
+        internal void MouseActivity()
+        {
+            if (current == null) return;
+            FlushKeyLine(force: true);
+            current.MouseWakes++;
+            Add("log_mouse");
+        }
+
+        internal void RecordKey(int virtualKey, DateTime utcNow)
+        {
+            if (current == null) return;
+            current.KeyWakes++;
+            long nowMs = utcNow.Ticks / TimeSpan.TicksPerMillisecond;
+            if (lastKeyUnixMs >= 0 && nowMs - lastKeyUnixMs > KeyLineFlushMs)
+                FlushKeyLine(force: true);
+
+            string symbol = KeySymbol(virtualKey);
+            if (symbol == null)
+            {
+                FlushKeyRun();
+                keyTokens.Add(NameSpecialKey(virtualKey));
+            }
+            else
+            {
+                bool continueRun = keyRun.Length > 0
+                    && lastKeyUnixMs >= 0
+                    && nowMs - lastKeyUnixMs <= KeyMergeGapMs;
+                if (!continueRun)
+                {
+                    FlushKeyRun();
+                    keyRun.Append(symbol);
+                }
+                else
+                    keyRun.Append(symbol);
+            }
+
+            lastKeyUnixMs = nowMs;
+        }
+
+        internal void TickKeyBuffer(DateTime utcNow)
+        {
+            if (current == null || lastKeyUnixMs < 0) return;
+            long nowMs = utcNow.Ticks / TimeSpan.TicksPerMillisecond;
+            if (nowMs - lastKeyUnixMs >= KeyLineFlushMs)
+                FlushKeyLine(force: true);
+        }
+
+        internal void WrongPin()
+        {
+            if (current == null) return;
+            FlushKeyLine(force: true);
+            current.WrongPins++;
+            Add("log_wrong_pin");
+        }
 
         internal string BuildDisplayText()
         {
@@ -68,7 +127,10 @@ namespace OpenLock
             for (int i = Math.Max(0, session.Lines.Count - max); i < session.Lines.Count; i++)
             {
                 string[] p = session.Lines[i].Split('|');
-                sb.AppendLine("  · " + (p.Length > 1 ? p[1] + "  " : "") + Lang.T(p[0]));
+                if (p.Length >= 3 && p[0] == "keys")
+                    sb.AppendLine("  · " + p[1] + "  " + Lang.T("log_keys") + ": " + p[2]);
+                else
+                    sb.AppendLine("  · " + (p.Length > 1 ? p[1] + "  " : "") + Lang.T(p[0]));
             }
             sb.AppendLine();
             index++;
@@ -80,6 +142,73 @@ namespace OpenLock
             string stamp = DateTime.Now.ToString("HH:mm:ss");
             current.Lines.Add(key + "|" + stamp);
             while (current.Lines.Count > 40) current.Lines.RemoveAt(0);
+        }
+
+        private void AddKeyLine(string tokens)
+        {
+            if (current == null || string.IsNullOrEmpty(tokens)) return;
+            string stamp = DateTime.Now.ToString("HH:mm:ss");
+            current.Lines.Add("keys|" + stamp + "|" + tokens);
+            while (current.Lines.Count > 40) current.Lines.RemoveAt(0);
+        }
+
+        private void FlushKeyRun()
+        {
+            if (keyRun.Length == 0) return;
+            string piece = keyRun.Length == 1
+                ? keyRun.ToString()
+                : keyRun.ToString().ToLowerInvariant();
+            keyTokens.Add(piece);
+            keyRun.Length = 0;
+        }
+
+        private void FlushKeyLine(bool force)
+        {
+            if (!force && keyTokens.Count == 0 && keyRun.Length == 0)
+                return;
+            FlushKeyRun();
+            if (keyTokens.Count == 0)
+            {
+                lastKeyUnixMs = -1;
+                return;
+            }
+            AddKeyLine(string.Join(" ", keyTokens));
+            keyTokens.Clear();
+            lastKeyUnixMs = -1;
+        }
+
+        private void ResetKeyBuffer()
+        {
+            keyRun.Length = 0;
+            keyTokens.Clear();
+            lastKeyUnixMs = -1;
+        }
+
+        private static string KeySymbol(int virtualKey)
+        {
+            if (virtualKey >= 65 && virtualKey <= 90) return ((char)virtualKey).ToString();
+            if (virtualKey >= 48 && virtualKey <= 57) return ((char)virtualKey).ToString();
+            if (virtualKey >= 96 && virtualKey <= 105) return ((char)('0' + virtualKey - 96)).ToString();
+            if (virtualKey >= 97 && virtualKey <= 122) return ((char)virtualKey).ToString();
+            return null;
+        }
+
+        private static string NameSpecialKey(int virtualKey)
+        {
+            switch (virtualKey)
+            {
+                case 8: return "back";
+                case 9: return "tab";
+                case 13: return "enter";
+                case 27: return "esc";
+                case 32: return "space";
+                case 37: return "left";
+                case 38: return "up";
+                case 39: return "right";
+                case 40: return "down";
+                case 46: return "del";
+                default: return "k" + virtualKey;
+            }
         }
 
         private void Load()

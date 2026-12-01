@@ -104,7 +104,7 @@ namespace OpenLock
             int key;
             while (guard.TakeKey(out key))
             {
-                sessions.KeyActivity(); lastActivity = now; ShowPrompt();
+                sessions.RecordKey(key, now); lastActivity = now; ShowPrompt();
                 if (key >= 48 && key <= 57) Append((char)key);
                 else if (key >= 96 && key <= 105) Append((char)('0' + key - 96));
                 else if (key == 8) Backspace();
@@ -118,6 +118,7 @@ namespace OpenLock
                 else if (!checking) SetError(Lang.T("try_again"));
                 if (!checking && (now - lastActivity).TotalSeconds > 10) HidePrompt();
             }
+            sessions.TickKeyBuffer(now);
             // Losing the active desktop / foreground is an escape risk. Request the OS lock.
             // This is a fallback, not a claim that a user-mode overlay is an OS security boundary.
             if ((now - started).TotalSeconds > 0.8 && !windowsRequested)
