@@ -1,12 +1,17 @@
 # Build & local run artifacts
 outputs/
 **/test-output/
+**/IcoWriter.exe
+**/OpenLock.Tests.exe
 .cursor/
 
 # Runtime data (never commit secrets)
 data/
 **/pin.dat
+**/attempts.dat
 **/lang.txt
+**/lock.active
+**/sessions.txt
 
-# Local assets / screenshots
-assets/
+# Local screenshots (repo root only, lowercase folder name)
+/assets/

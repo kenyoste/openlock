@@ -1,0 +1,77 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+ WindowStyle="None" AllowsTransparency="True" Background="Transparent" ShowInTaskbar="False" ResizeMode="NoResize" Topmost="True"
+ WindowStartupLocation="Manual" FontFamily="Segoe UI">
+ <Grid Background="Transparent">
+  <Viewbox Stretch="Uniform" MaxWidth="570" MaxHeight="780" HorizontalAlignment="Center" VerticalAlignment="Center">
+   <Canvas Width="570" Height="780">
+    <Ellipse x:Name="Halo" Width="230" Height="230" Canvas.Left="170" Canvas.Top="188" Opacity="0">
+     <Ellipse.Fill>
+      <RadialGradientBrush>
+       <GradientStop Color="#65FFFFFF" Offset="0"/>
+       <GradientStop Color="#35FF6570" Offset="0.5"/>
+       <GradientStop Color="#00FFFFFF" Offset="1"/>
+      </RadialGradientBrush>
+     </Ellipse.Fill>
+    </Ellipse>
+    <Ellipse x:Name="Ring1" Width="270" Height="270" Canvas.Left="150" Canvas.Top="165" Stroke="White" StrokeThickness="3" Opacity="0" RenderTransformOrigin="0.5,0.5"/>
+    <Ellipse x:Name="Ring2" Width="270" Height="270" Canvas.Left="150" Canvas.Top="165" Stroke="#FFF5DCE1" StrokeThickness="2" Opacity="0" RenderTransformOrigin="0.5,0.5"/>
+    <Canvas x:Name="LockArt" Width="280" Height="310" Canvas.Left="145" Canvas.Top="140" RenderTransformOrigin="0.5,0.5">
+     <Ellipse Width="185" Height="24" Canvas.Left="48" Canvas.Top="270" Fill="#263D2030">
+      <Ellipse.Effect><BlurEffect Radius="18"/></Ellipse.Effect>
+     </Ellipse>
+     <Canvas x:Name="Shackle" Width="280" Height="200">
+      <Path Data="M78,179 L78,91 C78,6 202,6 202,91 L202,179" Stroke="#FF313746" StrokeThickness="25" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+      <Path Data="M78,179 L78,91 C78,6 202,6 202,91 L202,179" StrokeThickness="21" StrokeStartLineCap="Round" StrokeEndLineCap="Round">
+       <Path.Stroke>
+        <LinearGradientBrush StartPoint="0,0" EndPoint="1,0.35">
+         <GradientStop Color="#FF454C5C" Offset="0"/>
+         <GradientStop Color="#FFFDFEFF" Offset="0.12"/>
+         <GradientStop Color="#FF9EA9B8" Offset="0.24"/>
+         <GradientStop Color="#FF343A49" Offset="0.48"/>
+         <GradientStop Color="#FFEEF3FA" Offset="0.72"/>
+         <GradientStop Color="#FF7E8999" Offset="0.87"/>
+         <GradientStop Color="#FFFDFEFF" Offset="1"/>
+        </LinearGradientBrush>
+       </Path.Stroke>
+      </Path>
+      <Path Data="M73,165 L73,91 C73,9 198,9 198,91 L198,166" Stroke="#BFFFFFFF" StrokeThickness="3" StrokeStartLineCap="Round" StrokeEndLineCap="Round"/>
+     </Canvas>
+     <Rectangle Canvas.Left="39" Canvas.Top="146" Width="202" Height="132" RadiusX="28" RadiusY="28" Fill="#FF9D142A">
+      <Rectangle.Effect><DropShadowEffect Color="#FF80202C" BlurRadius="22" ShadowDepth="7" Opacity="0.35"/></Rectangle.Effect>
+     </Rectangle>
+     <Rectangle Canvas.Left="39" Canvas.Top="139" Width="202" Height="132" RadiusX="28" RadiusY="28" Stroke="#FFB92739" StrokeThickness="1">
+      <Rectangle.Fill>
+       <LinearGradientBrush StartPoint="0,0" EndPoint="0.8,1">
+        <GradientStop Color="#FFFF777C" Offset="0"/>
+        <GradientStop Color="#FFF44750" Offset="0.24"/>
+        <GradientStop Color="#FFDC3F48" Offset="0.55"/>
+        <GradientStop Color="#FFB91C32" Offset="1"/>
+       </LinearGradientBrush>
+      </Rectangle.Fill>
+     </Rectangle>
+     <Path Data="M62,148 Q48,153 48,170 M65,145 H212 Q229,145 232,163" Stroke="#80FFFFFF" StrokeThickness="2" StrokeStartLineCap="Round"/>
+     <Path x:Name="Keyhole" Data="M140,173 C128,173 119,182 119,194 C119,203 124,209 131,213 L125,236 Q124,241 130,241 H150 Q156,241 155,236 L149,213 C156,209 161,203 161,194 C161,182 152,173 140,173 Z" Stroke="#FF8E2031" StrokeThickness="2">
+      <Path.Fill>
+       <LinearGradientBrush StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#FF381C2B" Offset="0"/>
+        <GradientStop Color="#FF792537" Offset="0.35"/>
+        <GradientStop Color="#FFFBE6EA" Offset="1"/>
+       </LinearGradientBrush>
+      </Path.Fill>
+     </Path>
+     <Path x:Name="Check" Data="M111,205 L131,225 L171,184" Stroke="White" StrokeThickness="12" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Opacity="0"/>
+    </Canvas>
+    <StackPanel x:Name="Brand" Canvas.Top="465" Width="570" HorizontalAlignment="Center">
+     <StackPanel x:Name="BrandTitle" Orientation="Horizontal" HorizontalAlignment="Center">
+      <TextBlock x:Name="BrandOpen" Text="Open" Foreground="#2075CF" FontSize="50" FontWeight="Normal"
+       TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" SnapsToDevicePixels="True"/>
+      <TextBlock x:Name="BrandLock" Text="Lock" Foreground="#DC3F48" FontSize="50" FontWeight="Normal"
+       TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" SnapsToDevicePixels="True"/>
+     </StackPanel>
+     <TextBlock x:Name="BrandSlogan" Text="Live screen. Locked input." FontSize="18.5" FontWeight="Normal"
+      Foreground="#DCE3EE" TextAlignment="Center" Margin="0,10,0,0" TextOptions.TextFormattingMode="Display" TextOptions.TextRenderingMode="ClearType" SnapsToDevicePixels="True"/>
+    </StackPanel>
+   </Canvas>
+  </Viewbox>
+ </Grid>
+</Window>

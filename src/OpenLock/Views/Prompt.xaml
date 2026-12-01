@@ -5,7 +5,7 @@
  </Window.Resources>
  <Border Background="#FFFFFF" BorderBrush="#C9D4E4" BorderThickness="1" CornerRadius="20" Padding="25,23">
   <StackPanel>
-   <Border Background="#FFEDEF" CornerRadius="14" Width="48" Height="48" HorizontalAlignment="Center"><TextBlock Text="&#xE72E;" FontFamily="Segoe MDL2 Assets" FontSize="22" Foreground="#D73F4A" HorizontalAlignment="Center" VerticalAlignment="Center"/></Border>
+   <Border Background="Transparent" CornerRadius="14" Width="56" Height="56" HorizontalAlignment="Center" ClipToBounds="True"><Image x:Name="PromptLogo" Width="56" Height="56" Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center" RenderOptions.BitmapScalingMode="HighQuality"/></Border>
    <TextBlock x:Name="PromptTitle" Text="Ekran korumada" FontSize="25" FontWeight="Bold" HorizontalAlignment="Center" Margin="0,14,0,6"/>
    <TextBlock x:Name="PromptSubtitle" Text="Devam etmek için PIN'ini gir." Foreground="#778397" FontSize="13" HorizontalAlignment="Center"/>
    <Border Background="#F5F7FA" BorderBrush="#D9E1EC" BorderThickness="1" CornerRadius="10" Height="54" Margin="0,19,0,0"><TextBlock x:Name="PinDots" Text="PIN" FontSize="23" Foreground="#52647E" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.Name="PIN girişi"/></Border>

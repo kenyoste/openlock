@@ -5,7 +5,7 @@ using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows.Threading;
 
-namespace AcikKilit
+namespace OpenLock
 {
     // Hooks run on a dedicated message-pump thread. They never hash a PIN, perform I/O,
     // synchronously call the UI, or record keystrokes outside a lock session.
@@ -59,7 +59,7 @@ namespace AcikKilit
                     if (mouse != IntPtr.Zero) Native.UnhookWindowsHookEx(mouse);
                 }
             });
-            thread.IsBackground = true; thread.Name = "AcikKilit input pump"; thread.SetApartmentState(ApartmentState.STA); thread.Start();
+            thread.IsBackground = true; thread.Name = "OpenLock input pump"; thread.SetApartmentState(ApartmentState.STA); thread.Start();
             ready.Wait(); ready.Dispose();
             if (startupError != null) throw new InvalidOperationException("Giriş koruması başlatılamadı.", startupError);
         }

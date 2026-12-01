@@ -3,7 +3,7 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 
-namespace AcikKilit
+namespace OpenLock
 {
     internal sealed class LanguagePicker
     {

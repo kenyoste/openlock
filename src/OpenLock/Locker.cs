@@ -11,7 +11,7 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using Forms = System.Windows.Forms;
 
-namespace AcikKilit
+namespace OpenLock
 {
     internal sealed class Locker : IDisposable
     {
@@ -19,6 +19,7 @@ namespace AcikKilit
         private readonly PinStore pins;
         private readonly AttemptGate attempts;
         private readonly Action<string> report;
+        private readonly SessionLog sessions;
         private readonly List<Window> shields = new List<Window>();
         private readonly DispatcherTimer tick;
         private InputGuard guard;
@@ -32,9 +33,9 @@ namespace AcikKilit
         internal bool PromptVisible { get { return prompt != null && prompt.IsVisible; } }
         internal event Action Unlocked;
 
-        internal Locker(Window panel, PinStore pins, AttemptGate attempts, Action<string> report)
+        internal Locker(Window panel, PinStore pins, AttemptGate attempts, SessionLog sessions, Action<string> report)
         {
-            this.panel = panel; this.pins = pins; this.attempts = attempts; this.report = report;
+            this.panel = panel; this.pins = pins; this.attempts = attempts; this.sessions = sessions; this.report = report;
             tick = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(35) };
             tick.Tick += Tick;
             Microsoft.Win32.SystemEvents.SessionSwitch += SessionChanged;
@@ -49,6 +50,9 @@ namespace AcikKilit
             await Task.Delay(180);
             try
             {
+                sessions.StartSession(trial);
+                if (!ProcessGuard.Arm())
+                    throw new InvalidOperationException(Lang.T("guard_start_fail"));
                 guard = new InputGuard(); guard.Start();
                 foreach (Forms.Screen screen in Forms.Screen.AllScreens)
                 {
@@ -63,7 +67,7 @@ namespace AcikKilit
                     shield.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) { if (!tearingDown) e.Cancel = true; };
                     shield.PreviewTouchDown += delegate(object sender, System.Windows.Input.TouchEventArgs e) { e.Handled = true; ShowPrompt(); };
                     shield.PreviewStylusDown += delegate(object sender, System.Windows.Input.StylusDownEventArgs e) { e.Handled = true; ShowPrompt(); };
-                    shield.PreviewMouseDown += delegate(object sender, System.Windows.Input.MouseButtonEventArgs e) { e.Handled = true; ShowPrompt(); };
+                    shield.PreviewMouseDown += delegate(object sender, System.Windows.Input.MouseButtonEventArgs e) { e.Handled = true; sessions.MouseActivity(); ShowPrompt(); };
                     shields.Add(shield); shield.Show();
                     var b = screen.Bounds;
                     Native.SetWindowPos(new WindowInteropHelper(shield).Handle, new IntPtr(-1), b.X, b.Y, b.Width, b.Height, 0x40);
@@ -80,6 +84,8 @@ namespace AcikKilit
             }
             catch (Exception ex)
             {
+                ProcessGuard.Disarm();
+                sessions.EndSession(false);
                 End(false);
                 report(Lang.T("lock_start_fail") + ex.Message);
             }
@@ -94,11 +100,11 @@ namespace AcikKilit
                 ((TextBlock)((Border)demoBadge.Content).Child).Text = Lang.F("demo_badge", Math.Max(0, 15 - (int)(now - started).TotalSeconds));
             if (systemLocked) return;
             bool activity = guard.TakeWake();
-            if (activity) { lastActivity = now; ShowPrompt(); }
+            if (activity) { sessions.MouseActivity(); lastActivity = now; ShowPrompt(); }
             int key;
             while (guard.TakeKey(out key))
             {
-                lastActivity = now; ShowPrompt();
+                sessions.KeyActivity(); lastActivity = now; ShowPrompt();
                 if (key >= 48 && key <= 57) Append((char)key);
                 else if (key >= 96 && key <= 105) Append((char)('0' + key - 96));
                 else if (key == 8) Backspace();
@@ -109,7 +115,7 @@ namespace AcikKilit
             {
                 int remaining = attempts.Remaining(now);
                 if (remaining > 0) SetError(Lang.F("error_many_wait", remaining));
-                else if (!checking && attempts.Failures >= 5) SetError(Lang.T("try_again"));
+                else if (!checking) SetError(Lang.T("try_again"));
                 if (!checking && (now - lastActivity).TotalSeconds > 10) HidePrompt();
             }
             // Losing the active desktop / foreground is an escape risk. Request the OS lock.
@@ -143,6 +149,8 @@ namespace AcikKilit
         {
             if (prompt != null) return;
             prompt = Ui.Load("Prompt.xaml");
+            AppAssets.ApplyPromptLogo(prompt);
+            BrandTypography.ApplyApplication(prompt);
             prompt.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e) { if (!tearingDown) e.Cancel = true; };
             var keypad = (UniformGrid)prompt.FindName("Keypad");
             foreach (Button button in keypad.Children)
@@ -233,7 +241,7 @@ namespace AcikKilit
                 }
                 else
                 {
-                    attempts.Failed(DateTime.UtcNow); RefreshDots(); SetError(Lang.T("pin_wrong"));
+                    attempts.Failed(DateTime.UtcNow); sessions.WrongPin(); RefreshDots(); SetError(Lang.T("pin_wrong"));
                 }
             }
             catch { SecureFallback(); SetError(Lang.T("pin_verify_fail")); }
@@ -251,7 +259,13 @@ namespace AcikKilit
             {
                 if (!Locked) return;
                 if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionLock) systemLocked = true;
-                if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock && systemLocked) { attempts.Reset(); End(true); }
+                if (e.Reason == Microsoft.Win32.SessionSwitchReason.SessionUnlock && systemLocked)
+                {
+                    systemLocked = false;
+                    foreignSince = DateTime.MinValue;
+                    ShowPrompt();
+                    SetError(Lang.T("win_session_resume"));
+                }
             }));
         }
         private void DisplayChanged(object sender, EventArgs e)
@@ -269,6 +283,8 @@ namespace AcikKilit
             foreach (Window shield in shields) shield.Close();
             shields.Clear();
             if (guard != null) { guard.Dispose(); guard = null; }
+            ProcessGuard.Disarm();
+            sessions.EndSession(success);
             entered = ""; Locked = false; tearingDown = false;
             panel.Show(); panel.Activate();
             if (success) report(demo ? Lang.T("status_demo_done") : Lang.T("status_unlocked"));

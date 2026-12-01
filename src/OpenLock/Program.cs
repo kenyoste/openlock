@@ -11,9 +11,9 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("OpenLock")]
 [assembly: AssemblyDescription("Live screen PIN guard for Windows")]
-[assembly: AssemblyVersion("1.0.0.0")]
+[assembly: AssemblyVersion("1.0.1.0")]
 
-namespace AcikKilit
+namespace OpenLock
 {
     internal static class Ui
     {
@@ -25,9 +25,16 @@ namespace AcikKilit
     internal static class Program
     {
         [STAThread]
-        internal static void Main()
+        internal static void Main(string[] args)
         {
+            if (args != null && args.Length > 0 && args[0] == "--guard") { ProcessGuard.RunGuard(args); return; }
             Lang.Init(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data", "lang.txt"));
+            if (!BrandTypography.EnsureReady())
+            {
+                MessageBox.Show(
+                    "Space Grotesk fontu yüklenemedi.\r\nKlasörde Assets\\Fonts\\SpaceGrotesk-Regular.ttf olmalıdır.",
+                    "OpenLock", MessageBoxButton.OK, MessageBoxImage.Warning);
+            }
             bool created;
             using (var single = new Mutex(true, "Local\\OpenLock.Desktop.v1", out created))
             {
@@ -40,7 +47,16 @@ namespace AcikKilit
                     MessageBox.Show(Lang.T("error_unexpected") + e.Exception.Message, Lang.T("window_title"));
                     e.Handled = true; app.Shutdown(1);
                 };
-                try { controller = new MainPanel(); app.Run(controller.Window); }
+                try
+                {
+                    controller = new MainPanel(forSplashEntrance: true);
+                    Splash.PlayEntrance(controller.Window);
+                    app.Run(controller.Window);
+                }
+                catch (IOException)
+                {
+                    MessageBox.Show(Lang.T("pin_store_fail"), Lang.T("window_title"), MessageBoxButton.OK, MessageBoxImage.Warning);
+                }
                 catch (Exception ex) { MessageBox.Show(Lang.T("error_start") + ex.Message, Lang.T("window_title")); }
                 finally { if (controller != null) controller.Dispose(); }
             }
@@ -50,7 +66,8 @@ namespace AcikKilit
     {
         internal Window Window { get; private set; }
         private readonly PinStore pins;
-        private readonly AttemptGate attempts = new AttemptGate();
+        private readonly AttemptGate attempts;
+        private readonly SessionLog sessions;
         private readonly Locker locker;
         private readonly Forms.NotifyIcon tray;
         private readonly System.Windows.Threading.DispatcherTimer powerTimer;
@@ -59,12 +76,19 @@ namespace AcikKilit
         private bool exiting, countdown, changingPin;
         private HwndSource source;
         internal bool IsLocked { get { return locker != null && locker.Locked; } }
-        internal MainPanel()
+        internal MainPanel(bool forSplashEntrance = false)
         {
             string dataDir = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "data");
+            ClearStaleLockFlag(dataDir);
             pins = new PinStore(Path.Combine(dataDir, "pin.dat"));
+            attempts = new AttemptGate(Path.Combine(dataDir, "attempts.dat"));
+            sessions = new SessionLog(Path.Combine(dataDir, "sessions.txt"));
             Window = Ui.Load("Main.xaml");
-            locker = new Locker(Window, pins, attempts, Status);
+            AppAssets.ApplyMainLogo(Window);
+            BrandTypography.ApplyApplication(Window);
+            Window.Opacity = 0;
+            locker = new Locker(Window, pins, attempts, sessions, Status);
+            locker.Unlocked += delegate { RefreshActivityLog(); };
             Lang.Changed += OnLanguageChanged;
             ((Border)Window.FindName("DragArea")).MouseLeftButtonDown += delegate(object sender, System.Windows.Input.MouseButtonEventArgs e)
             { if (e.OriginalSource is TextBlock || e.OriginalSource is Border) Window.DragMove(); };
@@ -75,7 +99,7 @@ namespace AcikKilit
                 ApplyPower();
                 Status(Native.LockWorkStation() ? Lang.T("win_lock_ok") : Lang.T("win_lock_fail"));
             };
-            Button("MinimizeButton").Click += delegate { Window.Hide(); tray.ShowBalloonTip(1500, Lang.T("window_title"), Lang.T("tray_balloon"), Forms.ToolTipIcon.Info); };
+            Button("MinimizeButton").Click += delegate { Window.WindowState = WindowState.Minimized; };
             Button("CloseButton").Click += delegate { Exit(); };
             Button("ChangePinButton").Click += ChangePin;
             ((CheckBox)Window.FindName("AwakeCheck")).Checked += delegate { ApplyPower(); };
@@ -86,7 +110,7 @@ namespace AcikKilit
                 e.Cancel = true;
                 if (IsLocked) Native.LockWorkStation(); else Exit();
             };
-            tray = new Forms.NotifyIcon { Text = Lang.T("window_title"), Visible = true, Icon = System.Drawing.SystemIcons.Shield };
+            tray = new Forms.NotifyIcon { Text = Lang.T("window_title"), Visible = true, Icon = AppAssets.LoadTrayIcon() };
             var menu = new Forms.ContextMenuStrip();
             trayOpen = new Forms.ToolStripMenuItem(Lang.T("tray_open"), null, delegate { ShowPanel(); });
             trayLock = new Forms.ToolStripMenuItem(Lang.T("tray_lock"), null, delegate { Begin(false); });
@@ -105,7 +129,26 @@ namespace AcikKilit
             SetupLanguage();
             RefreshScreenText();
             RefreshDefaultPinWarnings();
+            RefreshActivityLog();
+            if (!forSplashEntrance)
+            {
+                Window.Opacity = 1;
+            }
         }
+        private void RefreshActivityLog()
+        {
+            var block = (TextBlock)Window.FindName("ActivityLogText");
+            if (block != null) block.Text = sessions.BuildDisplayText();
+        }
+        private static void ClearStaleLockFlag(string dataDir)
+        {
+            string flag = Path.Combine(dataDir, "lock.active");
+            if (!File.Exists(flag))
+                return;
+            try { File.Delete(flag); }
+            catch { }
+        }
+
         private Button Button(string name) { return (Button)Window.FindName(name); }
         private void Status(string text) { ((TextBlock)Window.FindName("StatusText")).Text = text; }
         private void SetupLanguage()
@@ -128,6 +171,7 @@ namespace AcikKilit
             RefreshScreenText();
             RefreshDefaultPinWarnings();
             if (locker != null) locker.RefreshLanguage();
+            RefreshActivityLog();
         }
         private void RefreshDefaultPinWarnings()
         {
@@ -150,7 +194,7 @@ namespace AcikKilit
         }
         private void RefreshScreenText()
         {
-            string screens = Lang.Code == "tr" ? " ekran · v1.0" : Lang.Code == "en" ? " screens · v1.0" : " · v1.0";
+            string screens = Lang.Code == "tr" ? " ekran · v1.0.1" : Lang.Code == "en" ? " screens · v1.0.1" : " · v1.0.1";
             ((TextBlock)Window.FindName("ScreenText")).Text = Forms.Screen.AllScreens.Length + screens;
         }
         private IntPtr Messages(IntPtr window, int msg, IntPtr w, IntPtr l, ref bool handled)
@@ -158,7 +202,13 @@ namespace AcikKilit
             if (msg == 0x312 && w.ToInt32() == 1) { handled = true; Begin(false); }
             return IntPtr.Zero;
         }
-        private void ShowPanel() { if (!IsLocked) { Window.Show(); Window.Activate(); } }
+        private void ShowPanel()
+        {
+            if (IsLocked) return;
+            Window.Show();
+            Window.WindowState = WindowState.Normal;
+            Window.Activate();
+        }
         private async void Begin(bool trial)
         {
             if (IsLocked || changingPin) return;
@@ -191,6 +241,7 @@ namespace AcikKilit
             var next = (PasswordBox)Window.FindName("NewPin");
             var repeat = (PasswordBox)Window.FindName("RepeatPin");
             if (attempts.Remaining(DateTime.UtcNow) > 0) { status.Text = Lang.F("pin_wait", attempts.Remaining(DateTime.UtcNow)); return; }
+            if (!PinStore.IsValid(current.Password)) { status.Text = Lang.T("pin_wrong_current"); return; }
             if (!PinStore.IsValid(next.Password) || next.Password != repeat.Password) { status.Text = Lang.T("pin_mismatch"); return; }
             changingPin = true; Button("ChangePinButton").IsEnabled = false;
             string oldPin = current.Password, newPin = next.Password;

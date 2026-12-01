@@ -46,15 +46,17 @@ This repo includes **full source** and the **pre-built binary**:
 
 | Path | Description |
 |------|-------------|
-| `download/` | Published `OpenLock.exe` + config |
-| `work/AcikKilit/` | C# / WPF source, `build.ps1`, `test.ps1` |
+| `download/` | Published `OpenLock.exe`, config, runtime `data/` |
+| `src/OpenLock/` | Application source (C# / WPF) |
+| `src/OpenLock/Views/` | `Main.xaml`, `Prompt.xaml`, `SplashView.xaml` |
+| `src/OpenLock/Assets/` | `logo.png`, `app.ico`, `app.manifest`, `Fonts/` |
+| `outputs/OpenLock/` | Local build output (gitignored) |
 
 ### Build locally
 
 ```powershell
-cd work\AcikKilit
-.\test.ps1          # optional tests
-.\build.ps1         # outputs to ..\..\outputs\OpenLock\
+.\build.ps1                             # → outputs\OpenLock\
+.\build.ps1 -OutDir .\download          # publish into download\
 ```
 
 Requirements: Windows 10/11 x64, .NET Framework 4.8, PowerShell.
