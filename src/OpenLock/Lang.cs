@@ -128,8 +128,7 @@ namespace OpenLock
             if (prompt == null) return;
             prompt.Title = T("prompt_window_title");
             SetText(prompt, "PromptSubtitle", T("prompt_sub"));
-            SetText(prompt, "HidePromptButton", T("hide_prompt"));
-            SetContent(prompt, "WindowsLockButton", T("btn_win_lock_prompt"));
+            SetContent(prompt, "HidePromptButton", T("hide_prompt"));
             SetText(prompt, "LockInfo", T("lock_info"));
             var keypad = prompt.FindName("Keypad") as UniformGrid;
             if (keypad != null)

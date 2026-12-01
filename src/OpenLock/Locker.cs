@@ -177,9 +177,6 @@ namespace OpenLock
                     if (value == "back") Backspace(); else if (value == "enter") Submit(); else Append(value[0]);
                 };
             ((Button)prompt.FindName("HidePromptButton")).Click += delegate { if (!checking) HidePrompt(); };
-            var winLock = prompt.FindName("WindowsLockButton") as Button;
-            if (winLock != null)
-                winLock.Click += delegate { UserWorkstationLock(); };
             prompt.LocationChanged += delegate { UpdateHitArea(); };
             prompt.SizeChanged += delegate { UpdateHitArea(); };
             RefreshPromptLanguage();

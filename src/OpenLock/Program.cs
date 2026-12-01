@@ -1,4 +1,5 @@
 using System;
+using System.Diagnostics;
 using System.IO;
 using System.Reflection;
 using System.Threading;
@@ -102,6 +103,15 @@ namespace OpenLock
             Button("MinimizeButton").Click += delegate { Window.WindowState = WindowState.Minimized; };
             Button("CloseButton").Click += delegate { Exit(); };
             Button("ChangePinButton").Click += ChangePin;
+            var author = (TextBlock)Window.FindName("AuthorLink");
+            if (author != null)
+            {
+                author.MouseLeftButtonUp += delegate
+                {
+                    try { Process.Start(new ProcessStartInfo("https://kenyoste.com") { UseShellExecute = true }); }
+                    catch { }
+                };
+            }
             ((CheckBox)Window.FindName("AwakeCheck")).Checked += delegate { ApplyPower(); };
             ((CheckBox)Window.FindName("AwakeCheck")).Unchecked += delegate { ApplyPower(); };
             Window.Closing += delegate(object sender, System.ComponentModel.CancelEventArgs e)

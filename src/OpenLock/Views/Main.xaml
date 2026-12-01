@@ -40,7 +40,7 @@
      </Expander>
     </StackPanel>
    </ScrollViewer>
-   <Border Grid.Row="2" BorderBrush="#E1E7EF" BorderThickness="0,1,0,0" Padding="28,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock x:Name="FooterText" Text="YEREL • İNTERNETSİZ • REKLAMSIZ" FontSize="9" FontWeight="SemiBold" Foreground="#8390A3" VerticalAlignment="Center"/><TextBlock Grid.Column="1" Text="@kenyoste" FontSize="9" FontWeight="SemiBold" Foreground="#6B7C94" VerticalAlignment="Center" Margin="12,0"/><TextBlock Grid.Column="2" x:Name="ScreenText" Text="OpenLock · v1.0" HorizontalAlignment="Right" FontSize="10" Foreground="#8390A3" VerticalAlignment="Center"/></Grid></Border>
+   <Border Grid.Row="2" BorderBrush="#E1E7EF" BorderThickness="0,1,0,0" Padding="28,0"><Grid><Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/><ColumnDefinition Width="*"/></Grid.ColumnDefinitions><TextBlock x:Name="FooterText" Text="YEREL • İNTERNETSİZ • REKLAMSIZ" FontSize="9" FontWeight="SemiBold" Foreground="#8390A3" VerticalAlignment="Center"/><TextBlock x:Name="AuthorLink" Grid.Column="1" Text="@kenyoste" FontSize="9" FontWeight="SemiBold" Foreground="#6B7C94" VerticalAlignment="Center" Margin="12,0" Cursor="Hand" ToolTip="https://kenyoste.com"/><TextBlock Grid.Column="2" x:Name="ScreenText" Text="OpenLock · v1.0" HorizontalAlignment="Right" FontSize="10" Foreground="#8390A3" VerticalAlignment="Center"/></Grid></Border>
   </Grid>
  </Border>
 </Window>
