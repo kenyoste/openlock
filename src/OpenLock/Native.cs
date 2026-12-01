@@ -29,5 +29,8 @@ namespace OpenLock
         [DllImport("user32.dll")] internal static extern bool UnregisterHotKey(IntPtr window, int id);
         [DllImport("user32.dll")] internal static extern uint GetWindowThreadProcessId(IntPtr window, out uint process);
         internal const uint Continuous = 0x80000000, SystemRequired = 1, DisplayRequired = 2;
+        internal const uint ModWin = 0x0008;
+        internal const uint ModNorepeat = 0x4000;
+        internal const int HotKeyWinLock = 2;
     }
 }

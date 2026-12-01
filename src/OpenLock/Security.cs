@@ -7,10 +7,11 @@ namespace OpenLock
 {
     internal sealed class PinStore
     {
-        internal const string DefaultPin = "1234";
         internal const int Iterations = 210000;
         private readonly string path;
         private byte[] salt, hash;
+        private bool configured;
+        internal bool IsConfigured { get { return configured; } }
         internal PinStore(string file)
         {
             path = file;
@@ -22,25 +23,10 @@ namespace OpenLock
                     if (clear.Length != 52 || BitConverter.ToInt32(clear, 0) != 1) throw new InvalidDataException("PIN kaydı okunamadı.");
                     salt = new byte[16]; hash = new byte[32];
                     Buffer.BlockCopy(clear, 4, salt, 0, 16); Buffer.BlockCopy(clear, 20, hash, 0, 32);
+                    configured = true;
                 }
                 finally { Array.Clear(clear, 0, clear.Length); }
             }
-            else
-            {
-                salt = Convert.FromBase64String("0SrlN/XCwGsdtFB0WceCyw==");
-                hash = Convert.FromBase64String("bNZFTCACe7aheFWCKXYcstLJvy+eZnZjNwKr2oo4aEw=");
-                if (!TryPersist(salt, hash))
-                    throw new IOException("PIN store could not be written.");
-            }
-        }
-        private bool TryPersist(byte[] currentSalt, byte[] currentHash)
-        {
-            try
-            {
-                WriteProtected(currentSalt, currentHash);
-                return File.Exists(path);
-            }
-            catch { return false; }
         }
         private void WriteProtected(byte[] currentSalt, byte[] currentHash)
         {
@@ -68,9 +54,9 @@ namespace OpenLock
             foreach (char c in pin) if (c < '0' || c > '9') return false;
             return true;
         }
-        internal bool IsDefaultPin() { return Verify(DefaultPin); }
         internal bool Verify(string pin)
         {
+            if (!configured || salt == null || hash == null) return false;
             if (!IsValid(pin)) return false;
             byte[] actual = Derive(pin, salt);
             int diff = actual.Length ^ hash.Length;
@@ -78,8 +64,21 @@ namespace OpenLock
             Array.Clear(actual, 0, actual.Length);
             return diff == 0;
         }
+        internal void Create(string pin)
+        {
+            if (configured) throw new InvalidOperationException("PIN already exists.");
+            if (!IsValid(pin)) throw new ArgumentException("PIN 4–12 rakam olmalı.");
+            byte[] nextSalt = new byte[16];
+            using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(nextSalt);
+            byte[] nextHash = Derive(pin, nextSalt);
+            WriteProtected(nextSalt, nextHash);
+            salt = nextSalt; hash = nextHash;
+            configured = true;
+        }
+
         internal void Change(string pin)
         {
+            if (!configured) throw new InvalidOperationException("PIN has not been created.");
             if (!IsValid(pin)) throw new ArgumentException("PIN 4–12 rakam olmalı.");
             byte[] nextSalt = new byte[16];
             using (var rng = RandomNumberGenerator.Create()) rng.GetBytes(nextSalt);

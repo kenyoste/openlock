@@ -40,7 +40,7 @@ Fonts are also **embedded in the EXE** and are extracted on first run if `Assets
 
 1. Copy the files above into a writable folder (e.g. `C:\Tools\OpenLock`).
 2. Run `OpenLock.exe`. **Default UI language is English** (saved in `data\lang.txt` after you pick another language).
-3. **Set your own PIN first** — locking is disabled while the default PIN (**1234**) is still active.
+3. **Create your PIN first** — on first run there is no default PIN; lock and trial stay disabled until you set one in PIN settings.
 4. Press **Ctrl + Alt + L** or **Lock screen** before you walk away.
 5. Pick from **15 languages** in the top-right menu.
 
@@ -66,7 +66,7 @@ Fonts are also **embedded in the EXE** and are extracted on first run if `Assets
 
 **Hardening**
 
-- Must change default PIN before lock or trial.
+- Must create a PIN before lock or trial.
 - Escalating lockout after repeated wrong PINs (1 min → 5 min → …).
 - **Process guard** child: if the main process dies during lock, **Win + L** is requested.
 - Watchdog: stalls during lock can trigger **Win + L**.

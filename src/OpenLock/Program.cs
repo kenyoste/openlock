@@ -73,7 +73,7 @@ namespace OpenLock
         private readonly System.Windows.Threading.DispatcherTimer powerTimer;
         private readonly Forms.ToolStripMenuItem trayOpen, trayLock, trayExit;
         private LanguagePicker languagePicker;
-        private bool exiting, countdown, changingPin, pinSetupPrompted;
+        private bool exiting, countdown, changingPin;
         private HwndSource source;
         internal bool IsLocked { get { return locker != null && locker.Locked; } }
         internal MainPanel(bool forSplashEntrance = false)
@@ -128,24 +128,12 @@ namespace OpenLock
             ApplyPower();
             SetupLanguage();
             RefreshScreenText();
-            RefreshDefaultPinWarnings();
+            RefreshPinSetupState();
             RefreshActivityLog();
             if (!forSplashEntrance)
             {
                 Window.Opacity = 1;
             }
-            Window.Dispatcher.BeginInvoke(new Action(PromptPinSetupIfNeeded), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
-        }
-        private void PromptPinSetupIfNeeded()
-        {
-            if (pinSetupPrompted || !pins.IsDefaultPin())
-                return;
-            pinSetupPrompted = true;
-            MessageBox.Show(Lang.T("pin_required_before_lock"), Lang.T("window_title"), MessageBoxButton.OK, MessageBoxImage.Information);
-            RefreshDefaultPinWarnings();
-            var expander = (Expander)Window.FindName("PinExpander");
-            if (expander != null) expander.IsExpanded = true;
-            Status(Lang.T("pin_required_short"));
         }
         private void RefreshActivityLog()
         {
@@ -181,34 +169,51 @@ namespace OpenLock
             if (trayLock != null) trayLock.Text = Lang.T("tray_lock");
             if (trayExit != null) trayExit.Text = Lang.T("tray_exit");
             RefreshScreenText();
-            RefreshDefaultPinWarnings();
+            RefreshPinSetupState();
             if (locker != null) locker.RefreshLanguage();
             RefreshActivityLog();
         }
-        private void RefreshDefaultPinWarnings()
+        private void RefreshPinSetupState()
         {
-            bool show = pins.IsDefaultPin();
+            bool setup = !pins.IsConfigured;
             var banner = (Border)Window.FindName("DefaultPinBanner");
             var hint = (TextBlock)Window.FindName("DefaultPinHint");
             var expander = (Expander)Window.FindName("PinExpander");
             if (banner != null)
             {
-                banner.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
+                banner.Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
                 var text = (TextBlock)Window.FindName("DefaultPinBannerText");
-                if (text != null) text.Text = Lang.T("default_pin_banner");
+                if (text != null) text.Text = Lang.T("pin_setup_banner");
             }
             if (hint != null)
             {
-                hint.Visibility = show ? Visibility.Visible : Visibility.Collapsed;
-                hint.Text = Lang.T("default_pin_hint");
+                hint.Visibility = setup ? Visibility.Visible : Visibility.Collapsed;
+                hint.Text = Lang.T("pin_setup_hint");
             }
-            if (expander != null && show) expander.IsExpanded = true;
-            ApplyLockAvailability(!show);
+            if (expander != null && setup) expander.IsExpanded = true;
+            var currentLabel = (TextBlock)Window.FindName("CurrentPinLabel");
+            var current = (PasswordBox)Window.FindName("CurrentPin");
+            if (currentLabel != null) currentLabel.Visibility = setup ? Visibility.Collapsed : Visibility.Visible;
+            if (current != null)
+            {
+                current.Visibility = setup ? Visibility.Collapsed : Visibility.Visible;
+                if (setup) current.Clear();
+            }
+            var changeBtn = Button("ChangePinButton");
+            if (changeBtn != null) changeBtn.Content = Lang.T(setup ? "btn_set_pin" : "btn_change_pin");
+            var pinStatus = (TextBlock)Window.FindName("PinStatus");
+            if (pinStatus != null)
+                pinStatus.Text = Lang.T(setup ? "pin_status_setup" : "pin_status_default");
+            if (setup && !IsLocked && !countdown)
+                Status(Lang.T("pin_required_short"));
+            ApplyLockAvailability(pins.IsConfigured);
         }
         private void ApplyLockAvailability(bool canLock)
         {
             Button("LockButton").IsEnabled = canLock;
             Button("DemoButton").IsEnabled = canLock;
+            var winBtn = Button("WindowsButton");
+            if (winBtn != null) winBtn.IsEnabled = canLock;
             if (trayLock != null) trayLock.Enabled = canLock;
         }
         private void RefreshScreenText()
@@ -218,7 +223,12 @@ namespace OpenLock
         }
         private IntPtr Messages(IntPtr window, int msg, IntPtr w, IntPtr l, ref bool handled)
         {
-            if (msg == 0x312 && w.ToInt32() == 1) { handled = true; Begin(false); }
+            if (msg == 0x312)
+            {
+                int id = w.ToInt32();
+                if (id == 1) { handled = true; Begin(false); }
+                else if (id == Native.HotKeyWinLock) { handled = true; locker.UserWorkstationLock(); }
+            }
             return IntPtr.Zero;
         }
         private void ShowPanel()
@@ -231,10 +241,9 @@ namespace OpenLock
         private async void Begin(bool trial)
         {
             if (IsLocked || changingPin) return;
-            if (pins.IsDefaultPin())
+            if (!pins.IsConfigured)
             {
-                PromptPinSetupIfNeeded();
-                Status(Lang.T("pin_required_short"));
+                RefreshPinSetupState();
                 return;
             }
             if (countdown) { countdown = false; return; }
@@ -266,19 +275,25 @@ namespace OpenLock
             var next = (PasswordBox)Window.FindName("NewPin");
             var repeat = (PasswordBox)Window.FindName("RepeatPin");
             if (attempts.Remaining(DateTime.UtcNow) > 0) { status.Text = Lang.F("pin_wait", attempts.Remaining(DateTime.UtcNow)); return; }
-            if (!PinStore.IsValid(current.Password)) { status.Text = Lang.T("pin_wrong_current"); return; }
+            bool setup = !pins.IsConfigured;
+            if (!setup && !PinStore.IsValid(current.Password)) { status.Text = Lang.T("pin_wrong_current"); return; }
             if (!PinStore.IsValid(next.Password) || next.Password != repeat.Password) { status.Text = Lang.T("pin_mismatch"); return; }
             changingPin = true; Button("ChangePinButton").IsEnabled = false;
-            string oldPin = current.Password, newPin = next.Password;
+            string oldPin = setup ? null : current.Password, newPin = next.Password;
             current.Clear(); next.Clear(); repeat.Clear();
             try
             {
-                bool correct = await Task.Run(delegate { return pins.Verify(oldPin); });
-                if (!correct) { attempts.Failed(DateTime.UtcNow); status.Text = Lang.T("pin_wrong_current"); return; }
-                if (newPin == PinStore.DefaultPin) { status.Text = Lang.T("pin_keep_default"); return; }
-                await Task.Run(delegate { pins.Change(newPin); });
+                if (!setup)
+                {
+                    bool correct = await Task.Run(delegate { return pins.Verify(oldPin); });
+                    if (!correct) { attempts.Failed(DateTime.UtcNow); status.Text = Lang.T("pin_wrong_current"); return; }
+                    await Task.Run(delegate { pins.Change(newPin); });
+                }
+                else
+                    await Task.Run(delegate { pins.Create(newPin); });
                 attempts.Reset(); status.Text = Lang.T("pin_saved");
-                RefreshDefaultPinWarnings();
+                RefreshPinSetupState();
+                Status(Lang.T("status_ready"));
             }
             catch { status.Text = Lang.T("pin_save_fail"); }
             finally { oldPin = newPin = null; changingPin = false; Button("ChangePinButton").IsEnabled = true; }

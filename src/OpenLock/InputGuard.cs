@@ -18,9 +18,11 @@ namespace OpenLock
         private volatile bool active;
         private Exception startupError;
         private readonly ConcurrentQueue<int> keys = new ConcurrentQueue<int>();
-        private int wake, queued;
+        private int wake, queued, winHeld;
         private Native.Point lastPoint;
         private volatile HitArea hitArea;
+        private const int VkLwin = 0x5B;
+        private const int VkRwin = 0x5C;
         internal sealed class HitArea
         {
             internal Native.Rect Bounds;
@@ -67,13 +69,37 @@ namespace OpenLock
         {
             if (code < 0 || !active) return Native.CallNextHookEx(keyboard, code, message, data);
             int msg = message.ToInt32();
-            if (msg == 0x100 || msg == 0x104)
+            int key = (int)((Native.KeyboardData)Marshal.PtrToStructure(data, typeof(Native.KeyboardData))).Key;
+            bool keyDown = msg == 0x100 || msg == 0x104;
+            bool keyUp = msg == 0x101 || msg == 0x105;
+
+            if (keyDown && IsWinKey(key))
+            {
+                Interlocked.Increment(ref winHeld);
+                return Native.CallNextHookEx(keyboard, code, message, data);
+            }
+
+            if (keyUp && IsWinKey(key))
+            {
+                Interlocked.Decrement(ref winHeld);
+                if (Volatile.Read(ref winHeld) < 0) Interlocked.Exchange(ref winHeld, 0);
+                return Native.CallNextHookEx(keyboard, code, message, data);
+            }
+
+            if (Volatile.Read(ref winHeld) > 0)
+                return Native.CallNextHookEx(keyboard, code, message, data);
+
+            if (keyDown)
             {
                 Interlocked.Exchange(ref wake, 1);
-                int key = (int)((Native.KeyboardData)Marshal.PtrToStructure(data, typeof(Native.KeyboardData))).Key;
                 if (Interlocked.Increment(ref queued) <= 64) keys.Enqueue(key); else Interlocked.Decrement(ref queued);
             }
             return new IntPtr(1);
+        }
+
+        private static bool IsWinKey(int virtualKey)
+        {
+            return virtualKey == VkLwin || virtualKey == VkRwin;
         }
         private IntPtr OnMouse(int code, IntPtr message, IntPtr data)
         {

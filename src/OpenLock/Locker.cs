@@ -27,8 +27,9 @@ namespace OpenLock
         private string entered = "";
         private bool tearingDown, checking, demo, windowsRequested, systemLocked;
         private DateTime lastActivity, started, foreignSince;
-        private System.Threading.Timer watchdog;
         private long heartbeat;
+        private bool winLockHotkeyRegistered;
+        private const int DangerousForegroundMs = 1200;
         internal bool Locked { get; private set; }
         internal bool PromptVisible { get { return prompt != null && prompt.IsVisible; } }
         internal event Action Unlocked;
@@ -53,7 +54,14 @@ namespace OpenLock
                 sessions.StartSession(trial);
                 if (!ProcessGuard.Arm())
                     throw new InvalidOperationException(Lang.T("guard_start_fail"));
-                guard = new InputGuard(); guard.Start();
+                guard = new InputGuard();
+                guard.Start();
+                IntPtr panelHandle = new WindowInteropHelper(panel).Handle;
+                winLockHotkeyRegistered = Native.RegisterHotKey(
+                    panelHandle,
+                    Native.HotKeyWinLock,
+                    Native.ModWin | Native.ModNorepeat,
+                    0x4C);
                 foreach (Forms.Screen screen in Forms.Screen.AllScreens)
                 {
                     var shield = new Window
@@ -75,11 +83,6 @@ namespace OpenLock
                 started = lastActivity = DateTime.UtcNow;
                 Interlocked.Exchange(ref heartbeat, DateTime.UtcNow.Ticks);
                 if (demo) ShowDemoBadge();
-                watchdog = new System.Threading.Timer(delegate(object unused)
-                {
-                    if (Locked && !demo && DateTime.UtcNow.Ticks - Interlocked.Read(ref heartbeat) > TimeSpan.FromSeconds(4).Ticks)
-                        Native.LockWorkStation();
-                }, null, 1000, 1000);
                 tick.Start();
             }
             catch (Exception ex)
@@ -121,28 +124,29 @@ namespace OpenLock
             sessions.TickKeyBuffer(now);
             // Losing the active desktop / foreground is an escape risk. Request the OS lock.
             // This is a fallback, not a claim that a user-mode overlay is an OS security boundary.
-            if ((now - started).TotalSeconds > 0.8 && !windowsRequested)
+            if ((now - started).TotalSeconds > 0.8 && !windowsRequested && !systemLocked)
             {
-                uint process;
                 IntPtr front = Native.GetForegroundWindow();
                 if (front == IntPtr.Zero)
                 {
-                    SecureFallback();
+                    foreignSince = DateTime.MinValue;
                     return;
                 }
+                uint process;
                 Native.GetWindowThreadProcessId(front, out process);
-                if (process != (uint)Process.GetCurrentProcess().Id)
+                if (process == (uint)Process.GetCurrentProcess().Id)
                 {
-                    if (IsDangerousForeground(process))
-                    {
-                        SecureFallback();
-                        foreignSince = now;
-                        return;
-                    }
-                    if (foreignSince == DateTime.MinValue) foreignSince = now;
-                    if ((now - foreignSince).TotalMilliseconds > 350) SecureFallback();
+                    foreignSince = DateTime.MinValue;
+                    return;
                 }
-                else foreignSince = DateTime.MinValue;
+                if (!IsDangerousForeground(process))
+                {
+                    foreignSince = DateTime.MinValue;
+                    return;
+                }
+                if (foreignSince == DateTime.MinValue) foreignSince = now;
+                if ((now - foreignSince).TotalMilliseconds >= DangerousForegroundMs)
+                    SecureFallback();
             }
         }
         private void ShowDemoBadge()
@@ -173,6 +177,9 @@ namespace OpenLock
                     if (value == "back") Backspace(); else if (value == "enter") Submit(); else Append(value[0]);
                 };
             ((Button)prompt.FindName("HidePromptButton")).Click += delegate { if (!checking) HidePrompt(); };
+            var winLock = prompt.FindName("WindowsLockButton") as Button;
+            if (winLock != null)
+                winLock.Click += delegate { UserWorkstationLock(); };
             prompt.LocationChanged += delegate { UpdateHitArea(); };
             prompt.SizeChanged += delegate { UpdateHitArea(); };
             RefreshPromptLanguage();
@@ -262,7 +269,7 @@ namespace OpenLock
         private static bool IsDangerousForeground(uint processId)
         {
             if (processId == 0)
-                return true;
+                return false;
             try
             {
                 string name = Process.GetProcessById((int)processId).ProcessName;
@@ -280,13 +287,24 @@ namespace OpenLock
                         return true;
                 }
             }
-            catch { return true; }
+            catch { return false; }
             return false;
+        }
+
+        internal void UserWorkstationLock()
+        {
+            if (!Locked || tearingDown) return;
+            Native.LockWorkStation();
         }
 
         private void SecureFallback()
         {
-            if (!Locked || windowsRequested || demo) return;
+            if (!Locked || windowsRequested) return;
+            if (demo)
+            {
+                Native.LockWorkStation();
+                return;
+            }
             windowsRequested = Native.LockWorkStation();
             if (!windowsRequested) { ShowPrompt(); SetError(Lang.T("win_overlay_fail")); }
         }
@@ -313,7 +331,12 @@ namespace OpenLock
         {
             if (!Locked) return;
             tearingDown = true; tick.Stop();
-            if (watchdog != null) { watchdog.Dispose(); watchdog = null; }
+            IntPtr panelHandle = new WindowInteropHelper(panel).Handle;
+            if (winLockHotkeyRegistered)
+            {
+                Native.UnregisterHotKey(panelHandle, Native.HotKeyWinLock);
+                winLockHotkeyRegistered = false;
+            }
             if (guard != null) guard.SetHitArea(null);
             if (prompt != null) { prompt.Close(); prompt = null; }
             if (demoBadge != null) { demoBadge.Close(); demoBadge = null; }
