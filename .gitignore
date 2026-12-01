@@ -1,0 +1,14 @@
+# Kaynak kod ve geliştirme — GitHub'a gönderilmez
+work/
+outputs/
+assets/
+*.cs
+*.xaml
+*.ps1
+test-output/
+.cursor/
+
+# Yerel veri
+data/
+**/pin.dat
+**/lang.txt
