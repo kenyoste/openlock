@@ -29,6 +29,8 @@ namespace OpenLock
         internal SessionLog(string file)
         {
             path = file;
+            string legacy = Path.ChangeExtension(file, ".txt");
+            if (legacy != null) DataProtectionIO.MigratePlainTextToProtected(legacy, path);
             Load();
         }
 
@@ -186,9 +188,9 @@ namespace OpenLock
 
         private static string KeySymbol(int virtualKey)
         {
+            if (virtualKey >= 48 && virtualKey <= 57) return "\u2022";
+            if (virtualKey >= 96 && virtualKey <= 105) return "\u2022";
             if (virtualKey >= 65 && virtualKey <= 90) return ((char)virtualKey).ToString();
-            if (virtualKey >= 48 && virtualKey <= 57) return ((char)virtualKey).ToString();
-            if (virtualKey >= 96 && virtualKey <= 105) return ((char)('0' + virtualKey - 96)).ToString();
             if (virtualKey >= 97 && virtualKey <= 122) return ((char)virtualKey).ToString();
             return null;
         }
@@ -213,10 +215,11 @@ namespace OpenLock
 
         private void Load()
         {
-            if (!File.Exists(path)) return;
+            string text = DataProtectionIO.ReadUserFile(path);
+            if (string.IsNullOrEmpty(text)) return;
             try
             {
-                foreach (string block in File.ReadAllText(path, Encoding.UTF8).Split(new[] { "---\r\n", "---\n" }, StringSplitOptions.RemoveEmptyEntries))
+                foreach (string block in text.Split(new[] { "---\r\n", "---\n" }, StringSplitOptions.RemoveEmptyEntries))
                 {
                     var session = new LockSession();
                     string[] lines = block.Split(new[] { '\r', '\n' }, StringSplitOptions.RemoveEmptyEntries);
@@ -254,7 +257,7 @@ namespace OpenLock
                     foreach (string line in session.Lines) sb.AppendLine(line);
                     sb.AppendLine("---");
                 }
-                File.WriteAllText(path, sb.ToString(), Encoding.UTF8);
+                DataProtectionIO.WriteUserFile(path, sb.ToString());
             }
             catch { }
         }

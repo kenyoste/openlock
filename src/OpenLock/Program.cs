@@ -11,7 +11,7 @@ using Forms = System.Windows.Forms;
 
 [assembly: AssemblyTitle("OpenLock")]
 [assembly: AssemblyDescription("Live screen PIN guard for Windows")]
-[assembly: AssemblyVersion("1.0.1.0")]
+[assembly: AssemblyVersion("1.0.2.0")]
 
 namespace OpenLock
 {
@@ -73,7 +73,7 @@ namespace OpenLock
         private readonly System.Windows.Threading.DispatcherTimer powerTimer;
         private readonly Forms.ToolStripMenuItem trayOpen, trayLock, trayExit;
         private LanguagePicker languagePicker;
-        private bool exiting, countdown, changingPin;
+        private bool exiting, countdown, changingPin, pinSetupPrompted;
         private HwndSource source;
         internal bool IsLocked { get { return locker != null && locker.Locked; } }
         internal MainPanel(bool forSplashEntrance = false)
@@ -82,7 +82,7 @@ namespace OpenLock
             ClearStaleLockFlag(dataDir);
             pins = new PinStore(Path.Combine(dataDir, "pin.dat"));
             attempts = new AttemptGate(Path.Combine(dataDir, "attempts.dat"));
-            sessions = new SessionLog(Path.Combine(dataDir, "sessions.txt"));
+            sessions = new SessionLog(Path.Combine(dataDir, "sessions.dat"));
             Window = Ui.Load("Main.xaml");
             AppAssets.ApplyMainLogo(Window);
             BrandTypography.ApplyApplication(Window);
@@ -134,6 +134,18 @@ namespace OpenLock
             {
                 Window.Opacity = 1;
             }
+            Window.Dispatcher.BeginInvoke(new Action(PromptPinSetupIfNeeded), System.Windows.Threading.DispatcherPriority.ApplicationIdle);
+        }
+        private void PromptPinSetupIfNeeded()
+        {
+            if (pinSetupPrompted || !pins.IsDefaultPin())
+                return;
+            pinSetupPrompted = true;
+            MessageBox.Show(Lang.T("pin_required_before_lock"), Lang.T("window_title"), MessageBoxButton.OK, MessageBoxImage.Information);
+            RefreshDefaultPinWarnings();
+            var expander = (Expander)Window.FindName("PinExpander");
+            if (expander != null) expander.IsExpanded = true;
+            Status(Lang.T("pin_required_short"));
         }
         private void RefreshActivityLog()
         {
@@ -191,10 +203,17 @@ namespace OpenLock
                 hint.Text = Lang.T("default_pin_hint");
             }
             if (expander != null && show) expander.IsExpanded = true;
+            ApplyLockAvailability(!show);
+        }
+        private void ApplyLockAvailability(bool canLock)
+        {
+            Button("LockButton").IsEnabled = canLock;
+            Button("DemoButton").IsEnabled = canLock;
+            if (trayLock != null) trayLock.Enabled = canLock;
         }
         private void RefreshScreenText()
         {
-            string screens = Lang.Code == "tr" ? " ekran · v1.0.1" : Lang.Code == "en" ? " screens · v1.0.1" : " · v1.0.1";
+            string screens = Lang.Code == "tr" ? " ekran · v1.0.2" : Lang.Code == "en" ? " screens · v1.0.2" : " · v1.0.2";
             ((TextBlock)Window.FindName("ScreenText")).Text = Forms.Screen.AllScreens.Length + screens;
         }
         private IntPtr Messages(IntPtr window, int msg, IntPtr w, IntPtr l, ref bool handled)
@@ -212,6 +231,12 @@ namespace OpenLock
         private async void Begin(bool trial)
         {
             if (IsLocked || changingPin) return;
+            if (pins.IsDefaultPin())
+            {
+                PromptPinSetupIfNeeded();
+                Status(Lang.T("pin_required_short"));
+                return;
+            }
             if (countdown) { countdown = false; return; }
             countdown = true;
             Button("DemoButton").IsEnabled = false; Button("WindowsButton").IsEnabled = false;

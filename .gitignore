@@ -12,6 +12,7 @@ data/
 **/lang.txt
 **/lock.active
 **/sessions.txt
+**/sessions.dat
 
 # Local screenshots (repo root only, lowercase folder name)
 /assets/

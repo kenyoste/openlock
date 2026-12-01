@@ -125,9 +125,20 @@ namespace OpenLock
             {
                 uint process;
                 IntPtr front = Native.GetForegroundWindow();
+                if (front == IntPtr.Zero)
+                {
+                    SecureFallback();
+                    return;
+                }
                 Native.GetWindowThreadProcessId(front, out process);
                 if (process != (uint)Process.GetCurrentProcess().Id)
                 {
+                    if (IsDangerousForeground(process))
+                    {
+                        SecureFallback();
+                        foreignSince = now;
+                        return;
+                    }
                     if (foreignSince == DateTime.MinValue) foreignSince = now;
                     if ((now - foreignSince).TotalMilliseconds > 350) SecureFallback();
                 }
@@ -248,6 +259,31 @@ namespace OpenLock
             catch { SecureFallback(); SetError(Lang.T("pin_verify_fail")); }
             finally { checking = false; }
         }
+        private static bool IsDangerousForeground(uint processId)
+        {
+            if (processId == 0)
+                return true;
+            try
+            {
+                string name = Process.GetProcessById((int)processId).ProcessName;
+                if (string.IsNullOrEmpty(name))
+                    return false;
+                switch (name.ToLowerInvariant())
+                {
+                    case "taskmgr":
+                    case "mmc":
+                    case "perfmon":
+                    case "resmon":
+                    case "procexp":
+                    case "procexp64":
+                    case "processhacker":
+                        return true;
+                }
+            }
+            catch { return true; }
+            return false;
+        }
+
         private void SecureFallback()
         {
             if (!Locked || windowsRequested || demo) return;

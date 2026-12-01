@@ -26,7 +26,7 @@ New-Item -ItemType Directory -Force -Path $outAssets, $outFonts | Out-Null
 
 $sources = @(
     'Native.cs', 'Security.cs', 'Lang.cs', 'LanguagePicker.cs', 'SessionLog.cs', 'ProcessGuard.cs',
-    'AppAssets.cs', 'LogoSquare.cs', 'BrandTypography.cs', 'Splash.cs', 'InputGuard.cs', 'Locker.cs', 'Program.cs'
+    'AppAssets.cs', 'LogoSquare.cs', 'DataProtectionIO.cs', 'BrandTypography.cs', 'Splash.cs', 'InputGuard.cs', 'Locker.cs', 'Program.cs'
 ) | ForEach-Object { Join-Path $PSScriptRoot $_ }
 
 $refs = @('PresentationCore.dll', 'PresentationFramework.dll', 'WindowsBase.dll') |
