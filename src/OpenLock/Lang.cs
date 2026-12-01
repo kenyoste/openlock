@@ -39,7 +39,7 @@ namespace OpenLock
         };
 
         private static readonly Dictionary<string, string[]> table = Build();
-        private static string code = "tr";
+        private static string code = "en";
         private static string file;
 
         internal static event Action Changed;
