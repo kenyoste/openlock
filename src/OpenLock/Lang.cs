@@ -260,6 +260,7 @@ namespace OpenLock
             m["log_keyboard"] = Row("Klavye girişi", "Keyboard activity", "键盘活动", "कीबोर्ड गतिविधि", "Actividad del teclado", "Activité clavier", "إدخال لوحة المفاتيح", "কীবোর্ড সক্রিয়", "Atividade do teclado", "Активность клавиатуры", "キーボード操作", "ਕੀ-ਬੋਰਡ ਗਤੀਵਿਧੀ", "Tastaturaktivität", "Aktivitas keyboard", "కీబోర్డ్ కార్యకలాపం");
             m["log_keys"] = Row("Tuşlar", "Keys", "按键", "कुंजी", "Teclas", "Touches", "مفاتيح", "কী", "Teclas", "Клавиши", "キー", "ਕੁੰਜੀਆਂ", "Tasten", "Tombol", "కీలు");
             m["log_wrong_pin"] = Row("Yanlış PIN", "Wrong PIN", "PIN 错误", "गलत PIN", "PIN incorrecto", "PIN incorrect", "PIN خاطئ", "ভুল PIN", "PIN incorreto", "Неверный PIN", "PIN 誤り", "ਗਲਤ PIN", "Falsche PIN", "PIN salah", "తప్పు PIN");
+            m["log_wrong_pin_try"] = Row("Yanlış PIN girişi", "Wrong PIN entry", "错误 PIN 输入", "गलत PIN प्रयास", "Intento de PIN incorrecto", "Tentative de PIN incorrecte", "محاولة PIN خاطئة", "ভুল PIN প্রচেষ্টা", "Tentativa de PIN incorreto", "Неверный ввод PIN", "誤った PIN 入力", "ਗਲਤ PIN ਕੋਸ਼ਿਸ਼", "Falsche PIN-Eingabe", "Percobaan PIN salah", "తప్పు PIN ప్రయత్నం");
             m["demo_badge_title"] = Row("OpenLock — deneme", "OpenLock — trial", "OpenLock — 试用", "OpenLock — ट्रायल", "OpenLock — prueba", "OpenLock — essai", "OpenLock — تجربة", "OpenLock — ট্রায়াল", "OpenLock — teste", "OpenLock — проба", "OpenLock — 試用", "OpenLock — ਟ੍ਰਾਇਲ", "OpenLock — Test", "OpenLock — uji coba", "OpenLock — ట్రయల్");
             return m;
         }

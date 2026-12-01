@@ -18,6 +18,10 @@ namespace OpenLock
     {
         internal const int KeyMergeGapMs = 400;
         internal const int KeyLineFlushMs = 900;
+        internal const int MaxSessionLines = 100;
+        internal const int SessionLineTrimBatch = 10;
+        internal const int MouseLogMinGapMs = 2500;
+        internal const int DisplayLineCap = 25;
 
         private readonly string path;
         private readonly List<LockSession> history = new List<LockSession>();
@@ -25,6 +29,7 @@ namespace OpenLock
         private readonly List<string> keyTokens = new List<string>();
         private readonly StringBuilder keyRun = new StringBuilder();
         private long lastKeyUnixMs = -1;
+        private long lastMouseLogMs = -1;
 
         internal SessionLog(string file)
         {
@@ -37,6 +42,7 @@ namespace OpenLock
         internal void StartSession(bool demo)
         {
             ResetKeyBuffer();
+            lastMouseLogMs = -1;
             current = new LockSession { Started = DateTime.Now, Demo = demo };
             Add("log_lock_start");
         }
@@ -44,9 +50,18 @@ namespace OpenLock
         internal void EndSession(bool success)
         {
             if (current == null) return;
-            FlushKeyLine(force: true);
-            if (success) { current.Unlocked = true; Add("log_unlocked"); }
-            else Add("log_lock_end");
+            if (success)
+            {
+                ResetKeyBuffer();
+                ScrubTrailingSuccessKeys();
+                current.Unlocked = true;
+                Add("log_unlocked");
+            }
+            else
+            {
+                FlushKeyLine(force: true);
+                Add("log_lock_end");
+            }
             history.Insert(0, current);
             while (history.Count > 3) history.RemoveAt(history.Count - 1);
             current = null;
@@ -56,9 +71,13 @@ namespace OpenLock
         internal void MouseActivity()
         {
             if (current == null) return;
-            FlushKeyLine(force: true);
             current.MouseWakes++;
-            Add("log_mouse");
+            long nowMs = DateTime.UtcNow.Ticks / TimeSpan.TicksPerMillisecond;
+            if (lastMouseLogMs < 0 || nowMs - lastMouseLogMs >= MouseLogMinGapMs)
+            {
+                lastMouseLogMs = nowMs;
+                Add("log_mouse");
+            }
         }
 
         internal void RecordKey(int virtualKey, DateTime utcNow)
@@ -104,6 +123,7 @@ namespace OpenLock
         {
             if (current == null) return;
             FlushKeyLine(force: true);
+            MarkLastKeyLineAsFailed();
             current.WrongPins++;
             Add("log_wrong_pin");
         }
@@ -125,11 +145,13 @@ namespace OpenLock
             if (active) title += " · " + Lang.T("log_active");
             sb.AppendLine(title);
             sb.AppendLine(Lang.F("log_session_stats", session.MouseWakes, session.KeyWakes, session.WrongPins));
-            int max = Math.Min(session.Lines.Count, 12);
+            int max = Math.Min(session.Lines.Count, DisplayLineCap);
             for (int i = Math.Max(0, session.Lines.Count - max); i < session.Lines.Count; i++)
             {
                 string[] p = session.Lines[i].Split('|');
-                if (p.Length >= 3 && p[0] == "keys")
+                if (p.Length >= 3 && p[0] == "keys_failed")
+                    sb.AppendLine("  · " + p[1] + "  " + Lang.T("log_wrong_pin_try") + ": " + p[2]);
+                else if (p.Length >= 3 && p[0] == "keys")
                     sb.AppendLine("  · " + p[1] + "  " + Lang.T("log_keys") + ": " + p[2]);
                 else
                     sb.AppendLine("  · " + (p.Length > 1 ? p[1] + "  " : "") + Lang.T(p[0]));
@@ -143,7 +165,7 @@ namespace OpenLock
             if (current == null) return;
             string stamp = DateTime.Now.ToString("HH:mm:ss");
             current.Lines.Add(key + "|" + stamp);
-            while (current.Lines.Count > 40) current.Lines.RemoveAt(0);
+            TrimSessionLines();
         }
 
         private void AddKeyLine(string tokens)
@@ -151,7 +173,44 @@ namespace OpenLock
             if (current == null || string.IsNullOrEmpty(tokens)) return;
             string stamp = DateTime.Now.ToString("HH:mm:ss");
             current.Lines.Add("keys|" + stamp + "|" + tokens);
-            while (current.Lines.Count > 40) current.Lines.RemoveAt(0);
+            TrimSessionLines();
+        }
+
+        private void TrimSessionLines()
+        {
+            if (current == null) return;
+            while (current.Lines.Count > MaxSessionLines)
+            {
+                for (int i = 0; i < SessionLineTrimBatch && current.Lines.Count > 0; i++)
+                    current.Lines.RemoveAt(0);
+            }
+        }
+
+        private void ScrubTrailingSuccessKeys()
+        {
+            if (current == null) return;
+            for (int i = current.Lines.Count - 1; i >= 0; i--)
+            {
+                string line = current.Lines[i];
+                if (line.StartsWith("keys|", StringComparison.Ordinal))
+                    current.Lines.RemoveAt(i);
+                else
+                    break;
+            }
+        }
+
+        private void MarkLastKeyLineAsFailed()
+        {
+            if (current == null) return;
+            for (int i = current.Lines.Count - 1; i >= 0; i--)
+            {
+                string line = current.Lines[i];
+                if (line.StartsWith("keys|", StringComparison.Ordinal))
+                {
+                    current.Lines[i] = "keys_failed|" + line.Substring(5);
+                    return;
+                }
+            }
         }
 
         private void FlushKeyRun()
@@ -188,9 +247,9 @@ namespace OpenLock
 
         private static string KeySymbol(int virtualKey)
         {
-            if (virtualKey >= 48 && virtualKey <= 57) return "\u2022";
-            if (virtualKey >= 96 && virtualKey <= 105) return "\u2022";
             if (virtualKey >= 65 && virtualKey <= 90) return ((char)virtualKey).ToString();
+            if (virtualKey >= 48 && virtualKey <= 57) return ((char)virtualKey).ToString();
+            if (virtualKey >= 96 && virtualKey <= 105) return ((char)('0' + virtualKey - 96)).ToString();
             if (virtualKey >= 97 && virtualKey <= 122) return ((char)virtualKey).ToString();
             return null;
         }
